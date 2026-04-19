@@ -5,12 +5,10 @@ const cors = require('cors');
 const app = express();
 
 // Middleware
-app.use(cors()); // Lets your frontend talk to your backend
-app.use(express.json()); // Lets the server read data sent in JSON format
+app.use(cors()); 
+app.use(express.json()); 
 
-// 1. DATABASE CONNECTION
-// 1. We check if there is a Cloud URL (from Railway)
-// 2. If not, we use your local settings as a backup
+// DATABASE CONNECTION
 const db = mysql.createConnection(process.env.MYSQL_URL || {
   host: 'localhost',
   user: 'root',
@@ -23,21 +21,24 @@ db.connect((err) => {
     console.error('❌ Database connection failed:', err);
     return;
   }
-  console.log('✅ Connected to the Database (Cloud or Local)!');
+  console.log('✅ Connected to the Database!');
 });
 
-// 2. CREATE (Add an expense)
+// CREATE (Modified to match Frontend: removed category)
 app.post('/add', (req, res) => {
-  const { description, amount, category } = req.body;
-  const sql = "INSERT INTO expenses (description, amount, category) VALUES (?, ?, ?)";
+  const { description, amount } = req.body;
+  const sql = "INSERT INTO expenses (description, amount) VALUES (?, ?)";
   
-  db.query(sql, [description, amount, category], (err, result) => {
-    if (err) return res.status(500).json(err);
+  db.query(sql, [description, amount], (err, result) => {
+    if (err) {
+      console.error("MYSQL ERROR:", err); // This will now show in Railway logs
+      return res.status(500).json(err);
+    }
     return res.json({ message: "Expense added!", id: result.insertId });
   });
 });
 
-// 3. READ (Get all expenses)
+// READ
 app.get('/expenses', (req, res) => {
   const sql = "SELECT * FROM expenses ORDER BY id DESC";
   db.query(sql, (err, data) => {
@@ -46,19 +47,17 @@ app.get('/expenses', (req, res) => {
   });
 });
 
-// 4. DELETE (Remove an expense)
+// DELETE
 app.delete('/delete/:id', (req, res) => {
   const id = req.params.id;
   const sql = "DELETE FROM expenses WHERE id = ?";
-  
   db.query(sql, [id], (err, result) => {
     if (err) return res.status(500).json(err);
     return res.json({ message: "Expense deleted!" });
   });
 });
 
-// Start the server
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 8080; // Railway uses 8080 usually
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });
